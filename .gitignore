@@ -1,0 +1,11 @@
+# Datos generados y modelos entrenados: viven en Google Drive, no en GitHub
+data/
+runs/
+results/*/detalle.jsonl
+
+# Archivos temporales
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.zip
+.env
