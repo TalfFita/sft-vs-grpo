@@ -80,8 +80,17 @@ def completion_text(c):
 
 
 def extract_answer(text: str):
+    """Respuesta dentro de <answer>...</answer>; si no hay etiquetas, la última línea no vacía.
+
+    El enunciado de Reasoning Gym pide "no incluyas otro texto ni formato", así que el modelo base
+    suele contestar sin etiquetas. Sin esta alternativa nunca recibiría recompensa por acertar y el
+    GRPO no tendría señal. El formato con etiquetas se premia aparte con format_reward.
+    """
     m = ANSWER_RE.findall(text)
-    return m[-1].strip() if m else None
+    if m:
+        return m[-1].strip()
+    lines = [l.strip() for l in text.strip().splitlines() if l.strip()]
+    return lines[-1] if lines else None
 
 
 def is_well_formatted(text: str) -> bool:
@@ -142,8 +151,13 @@ LORA_KW = dict(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linea
 
 
 def train_dtype():
-    """bf16 en GPUs que lo soportan (L4, A100); fp16 en la T4 de Colab gratuito."""
+    """bf16 en GPUs modernas (L4, A100: compute capability >= 8.0).
+
+    En la T4 de Colab gratuito (capability 7.5) entrenamos en float32: torch dice que la T4 "soporta" bf16
+    por emulación, pero los kernels de TRL fallan con bf16 y con fp16 en GPUs anteriores a la 8.0.
+    float32 es más lento y usa más memoria, pero un modelo de 0.5B con LoRA cabe de sobra.
+    """
     import torch
-    if torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+    if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8:
         return torch.bfloat16
-    return torch.float16 if torch.cuda.is_available() else torch.float32
+    return torch.float32

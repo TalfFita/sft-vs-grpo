@@ -30,9 +30,10 @@ p.add_argument("--splits", default="test_id,test_hard,test_transfer")
 p.add_argument("--n", type=int, default=16)
 p.add_argument("--max_tokens", type=int, default=1024)
 p.add_argument("--out", default="results")
+p.add_argument("--gpu_mem", type=float, default=0.85, help="fracción de la VRAM para vLLM (0.7 en un portátil de 8 GB)")
 a = p.parse_args()
 
-llm = LLM(model=a.model, dtype="auto", max_model_len=2048, gpu_memory_utilization=0.85,
+llm = LLM(model=a.model, dtype="auto", max_model_len=2048, gpu_memory_utilization=a.gpu_mem,
           enable_lora=bool(a.adapter), max_lora_rank=LORA_KW["r"], seed=0)
 lora = LoRARequest(a.name, 1, a.adapter) if a.adapter else None
 greedy = SamplingParams(temperature=0.0, max_tokens=a.max_tokens)

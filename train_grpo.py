@@ -29,6 +29,7 @@ p.add_argument("--prompts_per_step", type=int, default=4)
 p.add_argument("--max_completion_length", type=int, default=768)
 p.add_argument("--beta", type=float, default=0.0, help="peso del término KL frente al modelo de referencia")
 p.add_argument("--use_vllm", action="store_true", help="generación mucho más rápida (recomendado en L4/A100)")
+p.add_argument("--save_steps", type=int, default=50, help="cada cuántos pasos se guarda un punto de control en Drive")
 p.add_argument("--report_to", default="none")
 a = p.parse_args()
 
@@ -59,7 +60,8 @@ cfg = GRPOConfig(
     reward_weights=[1.0, 1.0],
     logging_steps=5,
     log_completions=True,
-    save_steps=100,
+    save_steps=a.save_steps,
+    save_total_limit=2,
     bf16=dtype == torch.bfloat16,
     fp16=dtype == torch.float16,
     gradient_checkpointing=torch.cuda.is_available(),
@@ -70,7 +72,12 @@ cfg = GRPOConfig(
 )
 trainer = GRPOTrainer(model=model, reward_funcs=[correctness_reward, format_reward], args=cfg,
                       train_dataset=ds, processing_class=tok, peft_config=peft_config)
-trainer.train()
+# Si Colab se desconectó a mitad, continuamos desde el último punto de control guardado
+import glob, os
+ckpts = sorted(glob.glob(os.path.join(a.out, "checkpoint-*")), key=lambda d: int(d.rsplit("-", 1)[1]))
+if ckpts:
+    print("Continuando desde", ckpts[-1])
+trainer.train(resume_from_checkpoint=ckpts[-1] if ckpts else None)
 trainer.save_model(a.out)
 tok.save_pretrained(a.out)
 print("Adaptador guardado en", a.out)
